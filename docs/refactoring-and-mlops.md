@@ -138,8 +138,8 @@ frontend/src/
 
 ## 4. Open questions
 
-1. **Final accuracy numbers.** The backend says biLSTM = 88.18%; the old frontend copy said 87.19%. The backend values were kept in `config.py`. Check them against the final notebook results used in the thesis.
-2. **Unused Gemini calls.** `summary` and `child_analysis` are generated on every new video but not shown in the UI. They add about 2–4 seconds and use free-tier quota. Either show them again or remove them.
+1. ~~**Final accuracy numbers.**~~ **Resolved (2026-11-30).** Both old copies were stale. `scripts/evaluate.py` re-scored the deployed models and matched the notebook outputs exactly; `config.py` now holds those numbers (accuracy, macro P/R/F1, ROC-AUC).
+2. ~~**Unused Gemini calls.**~~ **Resolved (2026-11-30).** The three calls are now one structured-output call, run concurrently with model inference; the child-safety verdict is shown in the UI.
 3. **Possible training–serving skew in comments.** At inference time the model receives comments in YouTube's HTML form (`textDisplay`), so `<br>` and `&quot;` become the tokens `br` and `quot` after `clean_text`. If the dataset's *Top 20 Comments* column was plain text, serving input differs slightly from training input.
 
 ---
@@ -217,19 +217,19 @@ Main practices:
 | Several models compared | ✅ Done | 4 architectures, can be switched at runtime |
 | Fixed random seed / stratified split | ✅ Done | `random_state=42`, `stratify=y` in every notebook |
 | Model metadata in one place | ✅ Done (this refactor) | `MODEL_REGISTRY` in `config.py` |
-| Same preprocessing in training and serving | ⚠️ Partial | The code is identical, but copied by hand into each notebook and the backend |
-| Automated tests | ⚠️ Partial | Unit tests added, but no CI runs them automatically |
+| Same preprocessing in training and serving | ✅ Verified | Still copied by hand, but `scripts/evaluate.py` reproduces notebook metrics exactly through the serving code |
+| Automated tests | ✅ Done | 28 pytest tests (API contract, LLM, monitoring, preprocessing parity) |
 | Dependency pinning | ⚠️ Partial | Backend pinned; frontend uses `^` ranges plus a lockfile |
-| Experiment tracking | ❌ Not yet | Metrics only exist as notebook output |
+| Experiment tracking | ⚠️ Partial | Offline evaluation report in `docs/evaluation/results.json`; no MLflow yet |
 | Data versioning | ❌ Not yet | Dataset not versioned |
 | Model versioning / registry | ❌ Not yet | `.h5` files in a folder (`models/`, `models_v1/`) |
 | Reproducible training pipeline | ❌ Not yet | Training only in Kaggle notebooks |
-| Containerisation | ❌ Not yet | No Dockerfile |
-| CI/CD | ❌ Not yet | No pipeline |
-| Monitoring / prediction logging | ❌ Not yet | Predictions are not stored |
+| Containerisation | ✅ Done | `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml` |
+| CI | ✅ Done | GitHub Actions: ruff + pytest, tsc + next build, docker build |
+| Monitoring / prediction logging | ✅ Done | SQLite prediction log, `GET /stats` (positive rate, probability histogram, latency per stage) |
 | Continuous training | ❌ Not yet | — |
 
-**Conclusion:** the project is at **MLOps Level 0 (manual process)**. It is a
+**Conclusion (updated 2026-11-30):** serving-side practices (tests, CI, containers, monitoring, verified parity) are now in place, but training is still manual, so the project remains at **MLOps Level 0 (manual process)**. It is a
 complete ML application (training → saved model → API → UI), which is normal
 and acceptable for a thesis, but it should not be described as an MLOps system
 yet. A correct way to describe it in the thesis:
@@ -251,4 +251,4 @@ In order of value for effort:
 7. **Prediction logging + monitoring.** Store each prediction (video ID, model, probability, timestamp) and watch the label distribution over time for drift.
 8. **Data versioning with DVC** (optional). Version the 40,044-video dataset together with the code.
 
-Steps 1–6 would be enough to describe the system as moving towards **MLOps Level 1**.
+Steps 5–7 are done (2026-11-30). Steps 1–4 (shared training code, MLflow, registry, `train.py`) would be enough to describe the system as moving towards **MLOps Level 1**.

@@ -124,7 +124,8 @@ def detect_profanity(text):
     if freq:
         for sent in re.split(r'[.!?\n]', text):
             sl = sent.lower().strip()
-            if len(sl) < 5: continue
+            if len(sl) < 5:
+                continue
             for b in freq:
                 if b in sl:
                     marked = sent.strip()

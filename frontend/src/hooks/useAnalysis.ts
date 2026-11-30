@@ -30,10 +30,10 @@ export function useAnalysis() {
 
   useEffect(() => {
     fetchModels()
-      .then((m) => {
+      .then(({ models: m, default: def }) => {
         setModels(m);
-        if (m.length > 0) setSelectedModel(m[0].id);
-        else setError("Tidak ada model di backend/models.");
+        if (m.length === 0) setError("Tidak ada model di backend/models.");
+        else setSelectedModel(m.some((x) => x.id === def) ? def : m[0].id);
       })
       .catch(() =>
         setError("Backend tidak dapat dihubungi. Pastikan backend berjalan."),

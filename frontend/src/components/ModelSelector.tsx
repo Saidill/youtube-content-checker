@@ -53,6 +53,11 @@ function ModelCard({
           </p>
         </div>
 
+        <p className="pl-4 text-[11px] text-gray-500 font-mono">
+          Acc {(model.metrics.accuracy * 100).toFixed(1)}% · F1 {model.metrics.f1_macro.toFixed(3)} · AUC{" "}
+          {model.metrics.roc_auc.toFixed(3)}
+        </p>
+
         <div className="pl-4">
           {running ? (
             <p className="text-xs text-gray-500 font-mono">Menganalisis…</p>
@@ -98,7 +103,7 @@ export function ModelSidebar(props: Props) {
         <p className="text-xs text-blue-300 font-semibold mb-1">Tentang Model</p>
         <p className="text-xs text-gray-400 leading-relaxed">
           Model ditraining dengan 40.044 video YouTube untuk mendeteksi konten
-          yang tidak layak untuk anak-anak.
+          yang tidak layak untuk anak-anak. Metrik dari test set (n = 6.007).
         </p>
       </div>
     </div>

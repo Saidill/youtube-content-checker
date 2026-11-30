@@ -1,173 +1,198 @@
 # YouTube Content Checker
 
-Aplikasi deteksi konten YouTube berbasis AI 
+**Is this YouTube video safe for children?** Paste a link and get an answer in ~4 seconds from a
+deep-learning classifier trained on 40,044 labelled videos, backed by rule-based signals and an
+LLM second opinion.
 
-## Fitur
-- Deteksi konten inappropriate menggunakan model deep learning (biLSTM, CNN-biLSTM, biLSTM-Attention, CNN-biLSTM-Attention)
-- Analisis child safety
-- Ganti model secara real-time
-- Tampilan mirip YouTube (dark mode)
+![CI](https://github.com/Saidill/youtube-content-checker/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.19-orange)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.111-teal)
+![Next.js](https://img.shields.io/badge/Next.js-14-black)
 
----
-
-## Struktur Project
-
-```
-youtube-content-checker/
-├── backend/
-│   ├── main.py                 ← entry point (uvicorn main:app)
-│   ├── app/
-│   │   ├── config.py           ← API key, path, MAX_LEN, threshold, registry model + metrik
-│   │   ├── schemas.py          ← skema request
-│   │   ├── api.py              ← route FastAPI (orkestrasi)
-│   │   ├── ml/                 ← preprocessing, load model, inference
-│   │   ├── analysis/           ← deteksi kata kasar & fitur teks (rule-based)
-│   │   └── services/           ← YouTube API, transcript, Gemini
-│   ├── tests/                  ← unit test (pytest)
-│   ├── requirements.txt
-│   ├── requirements-dev.txt
-│   ├── .env                    ← API keys (buat sendiri dari .env.example)
-│   └── models/                 ← Letakkan file .h5 dan tokenizer.pkl di sini
-│       ├── tokenizer.pkl
-│       ├── bilstm_headtail_content_moderation.h5
-│       ├── cnn_bilstm_content_moderation.h5
-│       ├── bilstm_attention_content_moderation.h5
-│       └── cnn_bilstm_attention.h5
-├── frontend/
-│   └── src/
-│       ├── app/page.tsx        ← komposisi halaman
-│       ├── hooks/useAnalysis.ts← state & alur analisis
-│       ├── components/         ← komponen UI
-│       └── lib/                ← API client, tipe, helper format
-└── notebook/                   ← notebook training tiap arsitektur
-```
-
-Jalankan test backend:
-```bash
-cd backend && pip install -r requirements-dev.txt && pytest
-```
-
----
-
-## STEP 1 — Persiapan API Keys
-
-### YouTube Data API v3 (Gratis)
-1. Buka https://console.cloud.google.com
-2. Buat project baru
-3. Enable "YouTube Data API v3"
-4. Buat API Key di Credentials
-5. Copy API key
-
-### Gemini API (Gratis)
-1. Buka https://aistudio.google.com/app/apikey
-2. Klik "Create API Key"
-3. Copy API key
-
----
-
-## STEP 2 — Setup Backend (FastAPI)
-
-```bash
-# Masuk ke folder backend
-cd youtube-content-checker/backend
-
-# Buat virtual environment
-python -m venv venv
-
-# Aktifkan virtual environment
-# Windows:
-venv\Scripts\activate
-# Mac/Linux:
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Buat file .env dari template
-cp .env.example .env
-```
-
-Edit file `.env`:
-```
-YOUTUBE_API_KEY=AIza...   ← paste YouTube API key 
-```
-
-### Letakkan file model
-
-Copy file `.h5` dari Kaggle dan `tokenizer.pkl` ke folder `backend/models/`:
-
-```
-backend/models/
-├── tokenizer.pkl                              ← WAJIB
-├── bilstm_headtail_content_moderation.h5
-├── cnn_bilstm_content_moderation.h5
-├── bilstm_attention_content_moderation.h5
-└── cnn_bilstm_attention.h5
-```
-
-### Cara export tokenizer.pkl dari Kaggle
-
-Tambahkan cell ini di notebook Kaggle setelah training selesai:
-
-```python
-import pickle
-with open('tokenizer.pkl', 'wb') as f:
-    pickle.dump(tokenizer, f)
-```
-
-Lalu download `tokenizer.pkl` dari output Kaggle.
-
-### Jalankan backend
-
-```bash
-# Pastikan sudah di folder backend dan venv aktif
-uvicorn main:app --reload --port 8000
-```
-
-Backend berjalan di: http://localhost:8000
-Docs API: http://localhost:8000/docs
-
----
-
-## STEP 3 — Setup Frontend (Next.js)
-
-```bash
-# Buka terminal BARU (jangan tutup terminal backend)
-cd youtube-content-checker/frontend
-
-# Install dependencies
-npm install
-
-# Jalankan frontend
-npm run dev
-```
-
-Frontend berjalan di: http://localhost:3000
-
----
-
-## STEP 4 — Cara Pakai
-
-1. Buka http://localhost:3000
-2. Paste URL YouTube atau Video ID (contoh: `dQw4w9WgXcQ`)
-3. Pilih model AI di panel kiri
-4. Tekan Enter atau klik tombol search
-5. Tunggu analisis selesai (~5-10 detik)
-6. Lihat hasil di panel kanan:
-   - **Hasil Deteksi** — Appropriate/Inappropriate + probabilitas
-   - **Kategori Konten** — dari Gemini
-   - **Ringkasan AI** — summary transcript/deskripsi
-   - **Analisis Child Safety** — apakah aman untuk anak
-
----
-
-## Tech Stack
-
-| Komponen | Teknologi |
+| | |
 |---|---|
-| Frontend | Next.js 14, TypeScript, Tailwind CSS |
-| Backend | FastAPI, Python 3.10+ |
-| AI Model | TensorFlow/Keras (.h5) |
-| YouTube Data | YouTube Data API v3 |
-| AI Summary | Google Gemini 2.5 Flash / Flash-Lite |
-| HTTP Client | Axios (frontend), httpx (backend) |
+| **Best test accuracy** | 88.6 % (biLSTM) · ROC-AUC 0.941 (CNN-biLSTM-Attention) on 6,007 held-out videos |
+| **Inference latency** | 6–18 ms per video on CPU (p50) |
+| **End-to-end `/analyze`** | ~4 s cold, ~1.6 s with LLM cache — dominated by YouTube transcript fetch |
+| **Training–serving parity** | Notebook test metrics reproduced to 4 decimals through the serving code |
+
+![Result screen (wireframe)](docs/wireframes/wireframe-detection-result.png)
+
+---
+
+## What it does
+
+1. Fetches the video's **title, tags, top-20 comments, description and transcript**
+   (YouTube Data API v3 + `youtube-transcript-api`, falling back to `yt-dlp` auto-captions).
+2. Classifies the concatenated text with one of **four sequence models** (biLSTM, CNN-biLSTM,
+   biLSTM-Attention, CNN-biLSTM-Attention). Users can switch models live and compare.
+3. Adds **interpretable rule-based signals**: context-aware Indonesian/English profanity
+   detection with highlighting, risk categories (gambling, violence, adult, drugs, scam, horror),
+   clickbait and suspicious-URL checks.
+4. Asks **Gemini** for a structured second opinion: category, summary and a child-safety verdict
+   with a recommended minimum age.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI[Next.js UI] -->|POST /analyze| API[FastAPI]
+    subgraph Fetch [parallel I/O]
+        YT[YouTube Data API<br/>metadata + comments]
+        TR[Transcript<br/>transcript-api → yt-dlp]
+    end
+    API --> Fetch
+    Fetch --> TXT[Combined text<br/>title·tags·comments·desc·transcript]
+    subgraph Analyse [concurrent]
+        ML[Keras model<br/>clean → tokenize → head+tail 512<br/>threadpool]
+        LLM[Gemini<br/>1 structured-output call<br/>TTL cache]
+    end
+    TXT --> ML
+    TXT --> LLM
+    TXT --> RULES[Profanity + risk rules]
+    ML --> LOG[(SQLite<br/>prediction log)]
+    LOG --> STATS[GET /stats<br/>drift + latency]
+```
+
+## Engineering highlights
+
+**ML**
+- Four architectures trained and compared on the same stratified split; the comparison,
+  including an ensemble and validation-set threshold tuning, is in
+  [docs/evaluation](docs/evaluation/README.md).
+- **Head + tail truncation**: 59 % of videos exceed 512 tokens. Keeping the first and last 256
+  tokens preserves the title/tags/comments *and* the end of the transcript.
+- `scripts/evaluate.py` rebuilds the notebook split and scores it through the **same
+  `predict_proba` the API uses**, proving there is no training–serving skew. It caught that the
+  metrics shown in the UI were stale (from an older model version) — now fixed.
+- Preprocessing re-implemented in NumPy (no TensorFlow import needed), with a unit test that
+  checks parity against Keras `pad_sequences`.
+
+**LLM**
+- **One structured-output request** (`responseSchema`, validated with Pydantic) instead of three
+  free-text prompts → ⅓ of the quota, one round-trip, no prose parsing.
+- **Prompt-injection hardening**: comments and descriptions are untrusted, so they are wrapped in
+  delimiters and a system instruction tells the model to treat them as data.
+- Model fallback chain with exponential backoff on 429/5xx; TTL + LRU cache per video.
+- The LLM never overrides the classifier — both are shown, so disagreements stay visible.
+
+**Serving & MLOps**
+- Async pipeline: YouTube calls run in parallel; TF inference (CPU-bound) runs in a threadpool
+  *concurrently* with the LLM call. Per-stage timings are returned in `timings_ms`.
+- Model warm-up at startup; thread-safe lazy loading of the other models.
+- Every prediction logged to SQLite; `GET /stats` reports positive rate, mean probability and a
+  probability histogram per model (cheap drift signals) plus p50/p95 latency per stage.
+- Typed request/response schemas → complete OpenAPI docs at `/docs`; input validation
+  (video-ID pattern, model allow-list — blocks path traversal, text length limits).
+- 28 tests (API contract with faked services, LLM parsing/fallback/cache, monitoring,
+  preprocessing parity), ruff, GitHub Actions CI, Docker + docker-compose.
+
+## Results
+
+Test set: 6,007 videos (2,446 inappropriate), threshold 0.5.
+
+| Model | Accuracy | Macro F1 | ROC-AUC | CPU latency p50 |
+|---|---|---|---|---|
+| biLSTM | **0.8856** | **0.8821** | 0.9373 | 11.0 ms |
+| CNN-biLSTM | 0.8783 | 0.8749 | 0.9378 | 6.1 ms |
+| biLSTM-Attention | 0.8756 | 0.8728 | 0.9393 | 17.5 ms |
+| CNN-biLSTM-Attention *(default)* | 0.8795 | 0.8761 | **0.9409** | 6.2 ms |
+| Ensemble (mean of 4) | 0.8845 | 0.8813 | 0.9447 | ~4× |
+
+Takeaway: the architectures are within one accuracy point. CNN/attention help ranking (AUC) and,
+via pooling, halve latency, but not accuracy. See the [model card](docs/model-card.md) for
+limitations and failure modes.
+
+## Quick start
+
+### Docker (recommended)
+
+```bash
+cp backend/.env.example backend/.env        # add YOUTUBE_API_KEY (+ GEMINI_API_KEY, optional)
+# put tokenizer.pkl and the four .h5 files in backend/models/
+docker compose up --build
+```
+
+UI: http://localhost:3000 · API docs: http://localhost:8000/docs
+
+### Local
+
+```bash
+# backend
+cd backend
+python -m venv venv && source venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env
+uvicorn main:app --reload --port 8000
+
+# frontend (new terminal)
+cd frontend && npm install && npm run dev
+```
+
+API keys: [YouTube Data API v3](https://console.cloud.google.com) (required) and
+[Gemini](https://aistudio.google.com/app/apikey) (optional — without it the LLM card is skipped).
+
+Model files are not in git (≈ 190 MB). They are produced by the notebooks in `notebook/`
+(`model.save(...)` and `pickle.dump(tokenizer, ...)` cells).
+
+### Tests, lint, evaluation
+
+```bash
+cd backend
+pytest                      # 28 tests, no API keys or model files needed
+ruff check .
+pip install -r requirements-eval.txt
+python -m scripts.evaluate --data /path/to/output_final_dataset.xlsx
+```
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/analyze` | Full pipeline for a video ID |
+| `POST` | `/predict-only` | Re-score already fetched text with another model (fast model switching) |
+| `POST` | `/predict-text` | Classify arbitrary text |
+| `GET` | `/models` | Available models with test metrics |
+| `GET` | `/stats` | Prediction monitoring (volume, positive rate, histogram, latency) |
+| `GET` | `/health` | Liveness + which models are on disk / loaded |
+
+```bash
+curl -s localhost:8000/analyze -H 'content-type: application/json' \
+  -d '{"video_id": "dQw4w9WgXcQ", "model_name": "cnn_bilstm_attention"}' | jq '.prediction, .timings_ms'
+```
+
+## Project structure
+
+```
+backend/
+  app/
+    api.py              routes, orchestration, timings
+    config.py           settings + model registry (metrics)
+    schemas.py          Pydantic request/response models
+    monitoring.py       SQLite prediction log + /stats
+    ml/                 preprocessing, model loading, inference
+    analysis/           rule-based profanity & risk features
+    services/           YouTube, transcript, Gemini clients
+  scripts/evaluate.py   offline evaluation through the serving path
+  tests/
+frontend/               Next.js 14 + TypeScript + Tailwind
+notebook/               training notebooks (one per architecture, Kaggle GPU)
+docs/
+  evaluation/           results.json + analysis
+  model-card.md
+  refactoring-and-mlops.md
+```
+
+## Limitations & next steps
+
+- Text only — no visual or audio signal. A frame-level vision model is the obvious next input.
+- Training lives in notebooks; the next step is a `train.py` with experiment tracking (MLflow)
+  and a model registry, so a retrain is one command and the metrics flow into `config.py`
+  automatically.
+- A multilingual transformer (e.g. IndoBERT / XLM-R) is a natural baseline to compare against
+  the LSTM family.
+- Token-level explanations (attention weights or occlusion) would make individual verdicts
+  easier to trust.
+
+*Built as an undergraduate thesis project. The UI is in Indonesian.*
