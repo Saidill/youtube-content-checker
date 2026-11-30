@@ -220,10 +220,10 @@ Main practices:
 | Same preprocessing in training and serving | ✅ Verified | Still copied by hand, but `scripts/evaluate.py` reproduces notebook metrics exactly through the serving code |
 | Automated tests | ✅ Done | 28 pytest tests (API contract, LLM, monitoring, preprocessing parity) |
 | Dependency pinning | ⚠️ Partial | Backend pinned; frontend uses `^` ranges plus a lockfile |
-| Experiment tracking | ⚠️ Partial | Offline evaluation report in `docs/evaluation/results.json`; no MLflow yet |
+| Experiment tracking | ✅ Done | MLflow: `scripts/train.py` logs params, per-epoch curves, test metrics; baselines logged by `scripts/register_models.py` |
 | Data versioning | ❌ Not yet | Dataset not versioned |
-| Model versioning / registry | ❌ Not yet | `.h5` files in a folder (`models/`, `models_v1/`) |
-| Reproducible training pipeline | ❌ Not yet | Training only in Kaggle notebooks |
+| Model versioning / registry | ✅ Done | MLflow Model Registry, 4 versions, `@champion` / `@challenger` aliases (API still serves `.h5` files) |
+| Reproducible training pipeline | ⚠️ Partial | `scripts/train.py` reproduces the notebook architectures (weights-compatible, verified); smoke-tested on CPU, full runs still on GPU |
 | Containerisation | ✅ Done | `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml` |
 | CI | ✅ Done | GitHub Actions: ruff + pytest, tsc + next build, docker build |
 | Monitoring / prediction logging | ✅ Done | SQLite prediction log, `GET /stats` (positive rate, probability histogram, latency per stage) |
@@ -251,4 +251,4 @@ In order of value for effort:
 7. **Prediction logging + monitoring.** Store each prediction (video ID, model, probability, timestamp) and watch the label distribution over time for drift.
 8. **Data versioning with DVC** (optional). Version the 40,044-video dataset together with the code.
 
-Steps 5–7 are done (2026-11-30). Steps 1–4 (shared training code, MLflow, registry, `train.py`) would be enough to describe the system as moving towards **MLOps Level 1**.
+Steps 2–7 are done (2026-11-30): shared preprocessing/architecture code, MLflow tracking + registry, `train.py`, Docker, CI, monitoring. What remains for Level 1 is automation: retraining triggered by new data or drift, and the API loading `@champion` from the registry. That would be enough to describe the system as moving towards **MLOps Level 1**.

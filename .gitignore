@@ -76,3 +76,8 @@ datasets/
 
 # TypeScript
 *.tsbuildinfo
+
+# MLflow tracking store & artefacts (local)
+mlflow.db
+mlruns/
+mlartifacts/

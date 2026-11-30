@@ -77,6 +77,17 @@ flowchart LR
 - Model fallback chain with exponential backoff on 429/5xx; TTL + LRU cache per video.
 - The LLM never overrides the classifier — both are shown, so disagreements stay visible.
 
+**Experiment tracking & model registry (MLflow)**
+- `scripts/train.py` turns the notebooks into one repeatable command and logs hyperparameters,
+  per-epoch train/val curves, test metrics, the confusion matrix and the model to MLflow.
+- Each model is logged as a **pyfunc** artefact: Keras weights + tokenizer + the *same*
+  preprocessing code the API uses, so `models:/youtube-child-safety-classifier@champion` gives
+  identical predictions to the API (verified for all four versions).
+- Registry with **champion / challenger** aliases: the four notebook models are versions 1–4
+  (`@champion` = CNN-biLSTM-Attention); a newly trained model is registered as `@challenger` and
+  promoted only after it beats the champion.
+- Optional by design: the API still loads plain `.h5` files and does not depend on MLflow.
+
 **Serving & MLOps**
 - Async pipeline: YouTube calls run in parallel; TF inference (CPU-bound) runs in a threadpool
   *concurrently* with the LLM call. Per-stage timings are returned in `timings_ms`.
@@ -85,7 +96,7 @@ flowchart LR
   probability histogram per model (cheap drift signals) plus p50/p95 latency per stage.
 - Typed request/response schemas → complete OpenAPI docs at `/docs`; input validation
   (video-ID pattern, model allow-list — blocks path traversal, text length limits).
-- 28 tests (API contract with faked services, LLM parsing/fallback/cache, monitoring,
+- 30 tests (API contract with faked services, LLM parsing/fallback/cache, monitoring,
   preprocessing parity), ruff, GitHub Actions CI, Docker + docker-compose.
 
 ## Results
@@ -140,10 +151,30 @@ Model files are not in git (≈ 190 MB). They are produced by the notebooks in `
 
 ```bash
 cd backend
-pytest                      # 28 tests, no API keys or model files needed
+pytest                      # 30 tests, no API keys or model files needed
 ruff check .
 pip install -r requirements-eval.txt
 python -m scripts.evaluate --data /path/to/output_final_dataset.xlsx
+```
+
+### Experiment tracking (MLflow, optional)
+
+```bash
+cd backend
+pip install -r requirements-train.txt
+
+# register the four trained models (no retraining) — uses docs/evaluation/results.json
+python -m scripts.register_models
+
+# browse runs, metrics and the registry at http://localhost:5000
+mlflow ui --backend-store-uri sqlite:///mlflow.db
+
+# retrain an architecture (GPU recommended), registered as @challenger
+python -m scripts.train --arch cnn_bilstm_attention --data /path/to/dataset.xlsx --register
+python -m scripts.register_models --promote <version>   # make it @champion
+
+# use any registered version outside the API
+python -c "import mlflow, pandas as pd; m = mlflow.pyfunc.load_model('models:/youtube-child-safety-classifier@champion'); print(m.predict(pd.DataFrame({'text': ['video edukasi anak']})))"
 ```
 
 ## API
@@ -171,10 +202,14 @@ backend/
     config.py           settings + model registry (metrics)
     schemas.py          Pydantic request/response models
     monitoring.py       SQLite prediction log + /stats
-    ml/                 preprocessing, model loading, inference
+    ml/                 preprocessing, model loading, inference,
+                        architectures (training), MLflow pyfunc wrapper
     analysis/           rule-based profanity & risk features
     services/           YouTube, transcript, Gemini clients
-  scripts/evaluate.py   offline evaluation through the serving path
+  scripts/
+    evaluate.py         offline evaluation through the serving path
+    train.py            notebook training as a CLI, tracked in MLflow
+    register_models.py  register trained models, champion/challenger aliases
   tests/
 frontend/               Next.js 14 + TypeScript + Tailwind
 notebook/               training notebooks (one per architecture, Kaggle GPU)
@@ -187,9 +222,8 @@ docs/
 ## Limitations & next steps
 
 - Text only — no visual or audio signal. A frame-level vision model is the obvious next input.
-- Training lives in notebooks; the next step is a `train.py` with experiment tracking (MLflow)
-  and a model registry, so a retrain is one command and the metrics flow into `config.py`
-  automatically.
+- `train.py` is verified with a CPU smoke run; full retraining still happens on a GPU (Kaggle).
+  The API could load `@champion` straight from the registry instead of `.h5` files.
 - A multilingual transformer (e.g. IndoBERT / XLM-R) is a natural baseline to compare against
   the LSTM family.
 - Token-level explanations (attention weights or occlusion) would make individual verdicts
