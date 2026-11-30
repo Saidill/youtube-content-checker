@@ -10,6 +10,8 @@ import { PredictionCard } from "@/components/PredictionCard";
 import { ProfanityCard } from "@/components/ProfanityCard";
 import { TextFeaturesCard } from "@/components/TextFeaturesCard";
 import { EmptyState, ErrorBanner, LoadingState } from "@/components/StatusViews";
+import { ChildSafetyCard } from "@/components/ChildSafetyCard";
+import { TimingsFooter } from "@/components/TimingsFooter";
 
 export default function Home() {
   const [input, setInput] = useState("");
@@ -73,8 +75,10 @@ export default function Home() {
               color="border-blue-500/30"
             /> */}
 
+            <ChildSafetyCard ai={a.result.ai} />
             <ProfanityCard data={a.result.profanity} />
             <TextFeaturesCard data={a.result.text_features} />
+            {a.result.timings_ms && <TimingsFooter timings={a.result.timings_ms} />}
           </div>
         )}
       </div>

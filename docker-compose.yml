@@ -1,0 +1,27 @@
+# One-command local stack:  docker compose up --build
+# Requires backend/.env (API keys) and the model files in backend/models/.
+services:
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      CORS_ORIGINS: http://localhost:3000
+    volumes:
+      - ./backend/models:/app/models:ro
+      - prediction-logs:/app/data
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  prediction-logs:

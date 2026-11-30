@@ -47,7 +47,7 @@ def _via_transcript_api(video_id):
         try:
             fetched = ytt.fetch(video_id, languages=[lang])
             break
-        except Exception:
+        except Exception:  # noqa: S112 — language not available, try the next one
             continue
     if fetched is None:
         fetched = ytt.fetch(video_id)   # bahasa apa pun yang tersedia

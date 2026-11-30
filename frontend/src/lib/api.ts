@@ -26,7 +26,7 @@ export function errorMessage(e: unknown, fallback: string): string {
 
 export async function fetchModels() {
   const { data } = await api.get('/models')
-  return data.models as ModelInfo[]
+  return data as { models: ModelInfo[]; default: string }
 }
 
 export async function analyzeVideo(videoId: string, modelName: string) {
@@ -42,12 +42,26 @@ export async function predictOnly(modelName: string, combinedText: string) {
   return data as Prediction
 }
 
+export interface ModelMetrics {
+  accuracy: number
+  f1_macro: number
+  precision_macro: number
+  recall_macro: number
+  roc_auc: number
+}
+
 export interface ModelInfo {
   id: string
   label: string
   description: string
-  accuracy: string
-  f1: string
+  metrics: ModelMetrics
+  is_default: boolean
+}
+
+export interface ChildSafety {
+  verdict: 'aman' | 'perlu_pendampingan' | 'tidak_aman'
+  recommended_min_age: number
+  reason: string
 }
 
 export interface Prediction {
@@ -105,11 +119,15 @@ export interface AnalysisResult {
   profanity: ProfanityResult
   text_features: TextFeatures
   ai: {
-    summary: string
-    child_analysis: string
-    category: string
+    summary?: string
+    child_analysis?: string
+    child_safety?: ChildSafety
+    category?: string
+    llm_model?: string
+    error?: string
     from_cache: boolean
   }
   comments_preview: string[]
   combined_text: string
+  timings_ms: Record<string, number>
 }
